@@ -2,61 +2,79 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>C3P Code Extractor</title>
-    <!-- Chargement de JSZip pour lire l'archive .c3p -->
+    <title>Extracteur de Code C3P Pro</title>
+    <!-- On charge JSZip avec un lien de secours -->
     <script src="https://cloudflare.com"></script>
     <style>
-        body { font-family: 'Consolas', monospace; background: #1e1e1e; color: #d4d4d4; padding: 20px; }
-        .drop-zone { border: 2px dashed #007acc; padding: 40px; text-align: center; border-radius: 8px; cursor: pointer; background: #252526; transition: 0.3s; }
-        .drop-zone:hover { background: #2d2d30; border-color: #4fc1ff; }
-        #code-view { margin-top: 20px; background: #000; padding: 15px; border: 1px solid #333; height: 500px; overflow: auto; display: none; white-space: pre-wrap; font-size: 12px; }
-        .status { color: #888; margin-top: 10px; font-style: italic; }
+        body { font-family: 'Segoe UI', sans-serif; background: #121212; color: #eee; padding: 30px; text-align: center; }
+        .drop-zone { border: 3px dashed #007acc; padding: 50px; border-radius: 15px; background: #1e1e1e; cursor: pointer; transition: 0.3s; max-width: 600px; margin: auto; }
+        .drop-zone:hover { border-color: #4fc1ff; background: #252526; }
+        #output { margin-top: 30px; text-align: left; background: #000; color: #00ff41; padding: 20px; border-radius: 8px; height: 500px; overflow: auto; display: none; border: 1px solid #333; font-family: 'Consolas', monospace; }
+        .error { color: #ff4757; font-weight: bold; margin-top: 10px; }
     </style>
 </head>
 <body>
 
-    <h2>🎮 Construct 3 Project to Code (.c3p)</h2>
-    
-    <div class="drop-zone" id="drop-zone">
-        Déposez votre fichier <strong>.c3p</strong> ici pour extraire son JSON
+    <h1>🎮 Extracteur de Code Construct 3 (.c3p)</h1>
+    <p>Glissez votre fichier de projet ci-dessous pour voir le code JSON.</p>
+
+    <div class="drop-zone" id="dropZone">
+        <strong>GLISSER LE FICHIER ICI</strong><br>
+        <small>Ou cliquez pour sélectionner</small>
+        <input type="file" id="fileInput" style="display:none" accept=".c3p,.zip">
     </div>
 
-    <div class="status" id="status">En attente du projet...</div>
-    <pre id="code-view"></pre>
+    <div id="status" style="margin-top:15px;">Prêt à l'extraction.</div>
+    <div id="errorMessage" class="error"></div>
+    <pre id="output"></pre>
 
     <script>
-        const dropZone = document.getElementById('drop-zone');
-        const codeView = document.getElementById('code-view');
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const output = document.getElementById('output');
         const status = document.getElementById('status');
+        const errorMsg = document.getElementById('errorMessage');
 
+        // Gestion du clic
+        dropZone.onclick = () => fileInput.click();
+
+        // Gestion du fichier
+        fileInput.onchange = (e) => handleFiles(e.target.files[0]);
+
+        // Drag and Drop
         dropZone.ondragover = (e) => { e.preventDefault(); dropZone.style.borderColor = '#4fc1ff'; };
         dropZone.ondrop = (e) => {
             e.preventDefault();
-            const file = e.dataTransfer.files[0];
-            if (file) analyzeC3P(file);
+            handleFiles(e.dataTransfer.files[0]);
         };
 
-        async function analyzeC3P(file) {
-            status.innerText = "Décompression du projet : " + file.name + "...";
-            const zip = new JSZip();
-            
+        async function handleFiles(file) {
+            if (!file) return;
+            errorMsg.innerText = "";
+            status.innerText = "Traitement de " + file.name + "...";
+
             try {
-                // Charger le fichier .c3p comme une archive ZIP
-                const content = await zip.loadAsync(file);
+                // Étape 1 : Charger JSZip
+                const zip = new JSZip();
                 
-                // Chercher le fichier project.json (le "cerveau" du projet)
-                const projectFile = content.file("project.json");
-                
+                // Étape 2 : Lire le fichier en binaire (ArrayBuffer)
+                const arrayBuffer = await file.arrayBuffer();
+                const loadedZip = await zip.loadAsync(arrayBuffer);
+
+                // Étape 3 : Extraire project.json (le cœur du code)
+                const projectFile = loadedZip.file("project.json");
+
                 if (projectFile) {
-                    const jsonText = await projectFile.async("string");
-                    codeView.style.display = "block";
-                    codeView.textContent = "// STRUCTURE DU PROJET CONSTRUCT 3\n\n" + jsonText;
-                    status.innerText = "Code extrait avec succès ! ✅";
+                    const content = await projectFile.async("string");
+                    output.style.display = "block";
+                    output.textContent = "// FICHIER PROJECT.JSON EXTRAIT\n\n" + content;
+                    status.innerText = "Extraction réussie ! ✅";
                 } else {
-                    status.innerText = "Erreur : project.json introuvable. Est-ce bien un fichier Construct 3 ?";
+                    throw new Error("Le fichier 'project.json' est introuvable. Est-ce un projet valide ?");
                 }
             } catch (err) {
-                status.innerText = "Erreur de lecture : " + err.message;
+                errorMsg.innerText = "Erreur : " + err.message;
+                status.innerText = "Échec de l'extraction.";
             }
         }
     </script>

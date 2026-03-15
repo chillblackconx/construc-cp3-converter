@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>C3P Code Extractor</title>
+    <!-- Chargement de JSZip pour lire l'archive .c3p -->
+    <script src="https://cloudflare.com"></script>
+    <style>
+        body { font-family: 'Consolas', monospace; background: #1e1e1e; color: #d4d4d4; padding: 20px; }
+        .drop-zone { border: 2px dashed #007acc; padding: 40px; text-align: center; border-radius: 8px; cursor: pointer; background: #252526; transition: 0.3s; }
+        .drop-zone:hover { background: #2d2d30; border-color: #4fc1ff; }
+        #code-view { margin-top: 20px; background: #000; padding: 15px; border: 1px solid #333; height: 500px; overflow: auto; display: none; white-space: pre-wrap; font-size: 12px; }
+        .status { color: #888; margin-top: 10px; font-style: italic; }
+    </style>
+</head>
+<body>
+
+    <h2>🎮 Construct 3 Project to Code (.c3p)</h2>
+    
+    <div class="drop-zone" id="drop-zone">
+        Déposez votre fichier <strong>.c3p</strong> ici pour extraire son JSON
+    </div>
+
+    <div class="status" id="status">En attente du projet...</div>
+    <pre id="code-view"></pre>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const codeView = document.getElementById('code-view');
+        const status = document.getElementById('status');
+
+        dropZone.ondragover = (e) => { e.preventDefault(); dropZone.style.borderColor = '#4fc1ff'; };
+        dropZone.ondrop = (e) => {
+            e.preventDefault();
+            const file = e.dataTransfer.files[0];
+            if (file) analyzeC3P(file);
+        };
+
+        async function analyzeC3P(file) {
+            status.innerText = "Décompression du projet : " + file.name + "...";
+            const zip = new JSZip();
+            
+            try {
+                // Charger le fichier .c3p comme une archive ZIP
+                const content = await zip.loadAsync(file);
+                
+                // Chercher le fichier project.json (le "cerveau" du projet)
+                const projectFile = content.file("project.json");
+                
+                if (projectFile) {
+                    const jsonText = await projectFile.async("string");
+                    codeView.style.display = "block";
+                    codeView.textContent = "// STRUCTURE DU PROJET CONSTRUCT 3\n\n" + jsonText;
+                    status.innerText = "Code extrait avec succès ! ✅";
+                } else {
+                    status.innerText = "Erreur : project.json introuvable. Est-ce bien un fichier Construct 3 ?";
+                }
+            } catch (err) {
+                status.innerText = "Erreur de lecture : " + err.message;
+            }
+        }
+    </script>
+</body>
+</html>
